@@ -1,48 +1,96 @@
-import subprocess
 from connection import db
 from typing import cast
+from rich.console import Console
+from rich.panel import Panel
+from rich.align import Align
+from rich.table import Table
 
+console = Console()
 cursor = db.cursor(dictionary=True, buffered=True)
 
 
+def get_header(title: str):
+    console.clear()
+    print("\n" * 2)
+    panel = Panel(
+        Align.center(f"[bold cyan]{title}[/bold cyan]"),
+        border_style="bright_blue",
+        expand=True,
+    )
+    console.print(panel)
+    print("\n")
+
+
+def print_centered(text: str, style: str = "white"):
+    console.print(Align.center(f"[{style}]{text}[/{style}]"))
+
+
+def pause_screen():
+    print("\n")
+    print_centered("[ Presiona ENTER para continuar ]", style="blink bold yellow")
+    input()
+
+
 def view_tasks():
-    subprocess.call("clear")
+    get_header("MIS TAREAS")
     cursor.execute("SELECT id, name, is_completed FROM task")
     rows = cast(list[dict], cursor.fetchall())
 
     if not rows:
-        print("\n--- No hay tareas en la lista ---")
+        print_centered("--- No hay tareas en la lista ---", style="bold red")
+        pause_screen()
         return
 
-    print("\n================ LISTA DE TAREAS ================")
+    table = Table(show_header=True, header_style="bold magenta")
+    table.add_column("ID", justify="center", style="dim")
+    table.add_column("Estado", justify="center")
+    table.add_column("Tarea", justify="left")
+
     for row in rows:
-        status = "[✔]" if row["is_completed"] else "[ ]"
-        print(f"ID: {row['id']} | {status} {row['name']}")
-    print("=================================================")
+        status = "[green]✔[/green]" if row["is_completed"] else "[red] [/red]"
+        table.add_row(str(row["id"]), status, row["name"])
+
+    console.print(Align.center(table))
+    pause_screen()
 
 
 def add_task():
-    subprocess.call("clear")
-    task_name = input("Escribe el nombre de la nueva tarea: ").strip()
+    get_header("AGREGAR NUEVA TAREA")
+    print_centered("Escribe el nombre de la tarea abajo:", style="dim")
+    print("\n")
+
+    task_name = input(" > ").strip()
 
     if not task_name:
-        print("\nEl nombre de la tarea no puede estar vacío.")
+        print_centered(
+            "\nEl nombre de la tarea no puede estar vacío.", style="bold red"
+        )
+        pause_screen()
         return
 
     cursor.execute("INSERT INTO task (name) VALUES (%s)", (task_name,))
     db.commit()
-    print(f"\nTarea '{task_name}' agregada correctamente.")
+
+    print_centered(
+        f"\nTarea '[bold green]{task_name}[/bold green]' agregada correctamente.",
+        style="green",
+    )
+    pause_screen()
 
 
 def toggle_task():
-    subprocess.call("clear")
-    task_id = input("Ingresa el ID de la tarea a completar/incompletar: ")
+    get_header("CAMBIAR ESTADO DE TAREA")
+    print_centered("Ingresa el ID de la tarea abajo:", style="dim")
+    print("\n")
+
+    task_id = input(" > ")
 
     cursor.execute("SELECT id, name, is_completed FROM task WHERE id = %s", (task_id,))
     row = cast(dict, cursor.fetchone())
 
     if not row:
-        print("\nNo se encontró ninguna tarea con ese ID.")
+        print_centered("\nNo se encontró ninguna tarea con ese ID.", style="bold red")
+        pause_screen()
         return
 
     new_status = not row["is_completed"]
@@ -51,34 +99,51 @@ def toggle_task():
     )
     db.commit()
 
-    status_text = "Completada" if new_status else "Incompleta"
-    print(f"\nTarea '{row['name']}' marcada como {status_text}.")
+    status_text = "[green]Completada[/green]" if new_status else "[red]Incompleta[/red]"
+    print_centered(f"\nTarea '{row['name']}' marcada como {status_text}.")
+    pause_screen()
 
 
 def view_task_by_id():
-    subprocess.call("clear")
-    task_id = input("Ingresa el ID de la tarea que quieres ver: ")
+    get_header("DETALLE DE LA TAREA")
+    print_centered("Ingresa el ID de la tarea a consultar abajo:", style="dim")
+    print("\n")
+
+    task_id = input(" > ")
 
     cursor.execute(
-        "SELECT id, name, is_completed, created_at FROM task WHERE id = %s", (task_id,)
+        "SELECT id, name, is_completed, created_at FROM task WHERE id = %s",
+        (task_id,),
     )
     row = cast(dict, cursor.fetchone())
 
     if row:
-        status = "Completada" if row["is_completed"] else "Pendiente"
-        print("\n--- DETALLE DE LA TAREA ---")
-        print(f"ID: {row['id']}")
-        print(f"Nombre: {row['name']}")
-        print(f"Estado: {status}")
-        print(f"Fecha de creación: {row['created_at']}")
-        print("---------------------------")
+        status = (
+            "[green]Completada[/green]"
+            if row["is_completed"]
+            else "[yellow]Pendiente[/yellow]"
+        )
+
+        table = Table(show_header=False, box=None)
+        table.add_row("[bold]ID:[/bold]", str(row["id"]))
+        table.add_row("[bold]Nombre:[/bold]", row["name"])
+        table.add_row("[bold]Estado:[/bold]", status)
+        table.add_row("[bold]Creada el:[/bold]", str(row["created_at"]))
+
+        panel_detail = Panel(table, title="Datos", border_style="gray50", expand=False)
+        console.print(Align.center(panel_detail))
     else:
-        print("\nTarea no encontrada.")
+        print_centered("\nTarea no encontrada.", style="bold red")
+
+    pause_screen()
 
 
 def delete_task():
-    subprocess.call("clear")
-    task_id = input("Ingresa el ID de la tarea a eliminar: ")
+    get_header("ELIMINAR TAREA")
+    print_centered("Ingresa el ID de la tarea a eliminar abajo:", style="dim")
+    print("\n")
+
+    task_id = input(" > ")
 
     cursor.execute("SELECT id FROM task WHERE id = %s", (task_id,))
     row = cursor.fetchone()
@@ -86,28 +151,40 @@ def delete_task():
     if row:
         cursor.execute("DELETE FROM task WHERE id = %s", (task_id,))
         db.commit()
-        print(f"\nTarea con ID {task_id} eliminada exitosamente.")
+        print_centered(
+            f"\nTarea con ID {task_id} eliminada exitosamente.", style="green"
+        )
     else:
-        print("\nNo se encontró ninguna tarea con ese ID.")
+        print_centered("\nNo se encontró ninguna tarea con ese ID.", style="bold red")
+
+    pause_screen()
 
 
 def update_task():
-    subprocess.call("clear")
-    task_id = input("Ingresa el ID de la tarea que quieres editar: ")
+    get_header("EDITAR TAREA")
+    print_centered("Ingresa el ID de la tarea a editar abajo:", style="dim")
+    print("\n")
+
+    task_id = input(" > ")
 
     cursor.execute("SELECT id FROM task WHERE id = %s", (task_id,))
     row = cursor.fetchone()
 
     if row:
-        new_name = input("Ingresa el nuevo nombre de la tarea: ").strip()
+        print_centered("\nIngresa el nuevo nombre de la tarea abajo:", style="dim")
+        print("\n")
+        new_name = input(" > ").strip()
+
         if new_name:
             cursor.execute(
                 "UPDATE task SET name = %s WHERE id = %s", (new_name, task_id)
             )
             db.commit()
-            print(f"\nTarea ID {task_id} modificada con éxito.")
+            print_centered(f"\nTarea ID {task_id} modificada con éxito.", style="green")
         else:
-            print("\nEl nombre no puede estar vacío.")
+            print_centered("\nEl nombre no puede estar vacío.", style="bold red")
     else:
-        print("\nNo se encontró ninguna tarea con ese ID.")
+        print_centered("\nNo se encontró ninguna tarea con ese ID.", style="bold red")
+
+    pause_screen()
 
