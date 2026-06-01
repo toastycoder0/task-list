@@ -29,7 +29,7 @@ while True:
     table.add_row("[bold cyan]1)[/bold cyan] Ver mis tareas")
     table.add_row("[bold cyan]2)[/bold cyan] Agregar una tarea")
     table.add_row("[bold cyan]3)[/bold cyan] Marcar tarea (Completa/Incompleta)")
-    table.add_row("[bold cyan]4)[/bold cyan] Ver una tarea por posición")
+    table.add_row("[bold cyan]4)[/bold cyan] Ver una tarea por ID")
     table.add_row("[bold cyan]5)[/bold cyan] Eliminar una tarea")
     table.add_row("[bold cyan]6)[/bold cyan] Actualizar una tarea")
     table.add_row("[bold red]7)[/bold red] Salir")
@@ -79,4 +79,3 @@ while True:
         db.close()
         input()
         break
-
